@@ -99,3 +99,6 @@
 
 - id: search
   translation: "搜索……"
+
+- id: records_other_years
+  translation: "其他年份的记录："

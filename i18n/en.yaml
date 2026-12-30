@@ -103,3 +103,6 @@
 
 - id: search
   translation: "Search…"
+
+- id: records_other_years
+  translation: "Records from other years: "

@@ -2,8 +2,37 @@
 {{ range $key, $value := hugo.Data }}
     {{ if eq $key $curr_page.Language.Lang }}
 
-        {{ if eq ($curr_page.Param "menu.main.identifier") "book" }}
-        <!-- 下面是读过的书 -->
+        {{ $parts := split ($curr_page.Param "menu.main.identifier" | default "") "-" }}
+        {{ $type := index $parts 0 }}
+        <!-- 默认不限年份；identifier 形如 xxx-2015-2020 时按年份筛选 -->
+        {{ $start_year := 0 }}
+        {{ $end_year := 9999 }}
+        {{ $year_nav := "" }}
+
+        {{ if eq (len $parts) 3 }}
+            {{ $start_year = int (index $parts 1) }}
+            {{ $end_year = int (index $parts 2) }}
+            {{ $year_nav = partial "inline/year-nav.html" (dict
+                "page" $curr_page
+                "type" $type
+                "curr_id" ($curr_page.Param "menu.main.identifier")
+            ) }}
+        {{ end }}
+
+        {{ $year_nav }}
+
+        {{ if eq $type "book" }}
+            <!-- 下面是读过的书 -->
+            {{ $books := slice }}
+            {{ $newer_num := 0 }}
+            {{ range $value.book }}
+                {{ $year := int (substr .mark_date 0 4) }}
+                {{ if gt $year $end_year }}
+                    {{ $newer_num = add $newer_num 1 }}
+                {{ else if ge $year $start_year }}
+                    {{ $books = $books | append . }}
+                {{ end }}
+            {{ end }}
             {{ $book_overview := dict }}
             {{ $total_score_book := 0 }}
             <!-- 先 range 一遍，得到年份分布，即每一年分别标记了多少 -->
@@ -39,12 +68,12 @@
                     </colgroup>
                     <tbody>
                         {{ $curr_year := 0 }}
-                        {{ $curr_num := (len $value.book) }}
+                        {{ $curr_num := sub (len $value.book) $newer_num }}
                         {{ $eoo := "odd" }}
                         {{ if (modBool $curr_num 2) }}
                             {{ $eoo = "even" }}
                         {{ end }}
-                        {{ range $value.book }}
+                        {{ range $books }}
                             {{ if ne (substr .mark_date 0 4) $curr_year }}
                                 {{ $curr_year = (substr .mark_date 0 4) }}
                                 <tr data-pagefind-ignore>
@@ -92,9 +121,19 @@
                     </tbody>
                 </table>
             </div>
-
-        {{ else if eq ($curr_page.Param "menu.main.identifier") "film" }}
+    
+        {{ else if eq $type "film" }}
         <!-- 下面是看过的电影 -->
+            {{ $films := slice }}
+            {{ $newer_num := 0 }}
+            {{ range $value.film }}
+                {{ $year := int (substr .mark_date 0 4) }}
+                {{ if gt $year $end_year }}
+                    {{ $newer_num = add $newer_num 1 }}
+                {{ else if ge $year $start_year }}
+                    {{ $films = $films | append . }}
+                {{ end }}
+            {{ end }}
             {{ $film_overview := dict }}
             {{ $total_score_film := 0 }}
             <!-- 先 range 一遍，得到年份分布，即每一年分别标记了多少 -->
@@ -131,12 +170,12 @@
                     </colgroup>
                     <tbody>
                         {{ $curr_year := 0 }}
-                        {{ $curr_num := (len $value.film) }}
+                        {{ $curr_num := sub (len $value.film) $newer_num }}
                         {{ $eoo := "odd" }}
                         {{ if (modBool $curr_num 2) }}
                             {{ $eoo = "even" }}
                         {{ end }}
-                        {{ range $value.film }}
+                        {{ range $films }}
                             {{ if ne (substr .mark_date 0 4) $curr_year }}
                                 {{ $curr_year = (substr .mark_date 0 4) }}
                                 <tr data-pagefind-ignore>
@@ -199,5 +238,38 @@
 
         {{ end }}
 
+        {{ $year_nav }}
+
+    {{ end }}
+{{ end }}
+
+{{ define "partials/inline/year-nav.html" }}
+    <!-- 按年份划分的页面：列出同类型的其他年份 -->
+    {{ $type := .type }}
+    {{ $curr_id := .curr_id }}
+    {{ $siblings := slice }}
+    {{ range .page.Site.Pages }}
+        {{ $id := .Param "menu.main.identifier" | default "" }}
+        {{ $p := split $id "-" }}
+        {{ if and (eq (len $p) 3) (eq (index $p 0) $type) (ne $id $curr_id) }}
+            {{ $siblings = $siblings | append (dict
+                "id" $id
+                "url" .RelPermalink
+                "label" .Title
+            ) }}
+        {{ end }}
+    {{ end }}
+
+    {{ with $siblings }}
+        <div>
+            <br>
+            <p>{{ i18n "records_other_years" }}</p>
+            <ul data-pagefind-ignore>
+                {{ range sort . "id" "desc" }}
+                    <li><a href="{{ .url }}">{{ .label }}</a></li>
+                {{ end }}
+            </ul>
+            <br>
+        </div>
     {{ end }}
 {{ end }}
